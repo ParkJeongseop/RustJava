@@ -2,7 +2,7 @@ use alloc::{boxed::Box, format, vec::Vec};
 use core::iter;
 
 use classfile::{AttributeInfoCode, ConstantPoolReference, Opcode};
-use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result};
+use jvm::{ClassInstance, JavaChar, JavaError, JavaValue, Jvm, Result, TimeSliceEnd};
 use jvm_types::JavaType;
 
 use crate::{resolved_references::ResolvedReferences, stack_frame::StackFrame};
@@ -65,6 +65,9 @@ impl Interpreter {
         while let Some((_, opcode)) = code_attribute.code.get(*next_index) {
             *next_index += 1;
             tracing::trace!("Opcode {opcode:?}");
+            if jvm.time_slice_expired() {
+                TimeSliceEnd::default().await;
+            }
             match opcode {
                 Opcode::Aaload
                 | Opcode::Baload
