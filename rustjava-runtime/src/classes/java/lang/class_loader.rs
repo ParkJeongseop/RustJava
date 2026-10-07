@@ -131,7 +131,9 @@ impl ClassLoader {
         Ok(system_class_loader)
     }
 
-    #[method(public)]
+    // Synchronized as in Java: a second thread asking for a class that is being loaded waits
+    // and then finds it loaded. A loader may hand out a class's definition only once.
+    #[method(public, synchronized)]
     async fn load_class(
         jvm: &Jvm,
         runtime: &mut RuntimeContext,
