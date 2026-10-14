@@ -5,6 +5,12 @@ use jvm_class_proto::{java_class, java_methods};
 
 use crate::RuntimeContext;
 
+// The JVM keeps no byte count of its heap. Titles compare these against what they need (a
+// handset of the time had a few megabytes), so a handset-sized heap with most of it free is
+// what they are told; one megabyte made some refuse to start.
+const REPORTED_TOTAL_MEMORY: i64 = 16 * 1024 * 1024;
+const REPORTED_FREE_MEMORY: i64 = 12 * 1024 * 1024;
+
 // class java.lang.Runtime
 #[java_class(name = "java/lang/Runtime", public, final)]
 pub struct Runtime;
@@ -29,16 +35,16 @@ impl Runtime {
 
     #[method(public, native)]
     async fn total_memory(_: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Runtime>) -> Result<i64> {
-        tracing::warn!("stub java.lang.Runtime::totalMemory({this:?})");
+        tracing::debug!("java.lang.Runtime::totalMemory({this:?})");
 
-        Ok(0x100000) // TODO: hardcoded
+        Ok(REPORTED_TOTAL_MEMORY)
     }
 
     #[method(public, native)]
     async fn free_memory(_: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Runtime>) -> Result<i64> {
-        tracing::warn!("stub java.lang.Runtime::freeMemory({this:?})");
+        tracing::debug!("java.lang.Runtime::freeMemory({this:?})");
 
-        Ok(0x100000) // TODO: hardcoded
+        Ok(REPORTED_FREE_MEMORY)
     }
 
     #[method(public, native)]
