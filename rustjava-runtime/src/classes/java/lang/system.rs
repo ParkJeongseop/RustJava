@@ -1,6 +1,6 @@
 use alloc::{boxed::Box, format, string::String as RustString, vec::Vec};
 
-use jvm::{ClassInstance, ClassInstanceRef, JavaValue, Jvm, Result, runtime::JavaLangString};
+use jvm::{Array, ClassInstance, ClassInstanceRef, JavaValue, Jvm, Result, runtime::JavaLangString};
 use jvm_class_proto::{java_class, java_methods};
 use jvm_types::JavaType;
 
@@ -174,6 +174,15 @@ impl System {
             (key, default_value),
         )
         .await
+    }
+
+    // SK-VM: launches another application of the handset (a title hands over to the browser with
+    // {"XCE", ...}). There is no other application here; the call is logged and ignored.
+    #[method(public, static)]
+    async fn exec(_jvm: &Jvm, _: &mut RuntimeContext, command: ClassInstanceRef<Array<ClassInstanceRef<String>>>) -> Result<()> {
+        tracing::warn!("stub java.lang.System::exec({command:?})");
+
+        Ok(())
     }
 
     #[method(public, static)]

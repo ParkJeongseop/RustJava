@@ -439,6 +439,23 @@ impl PrintStream {
         .await
     }
 
+    // SK-VM: a byte array is a line of text in the platform charset.
+    #[method(name = "println", public)]
+    async fn println_bytes(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: ClassInstanceRef<Array<i8>>) -> Result<()> {
+        let value: ClassInstanceRef<String> = if value.is_null() {
+            JavaLangString::from_rust_string(jvm, "null").await?.into()
+        } else {
+            jvm.new_class("java/lang/String", "([B)V", (value,)).await?.into()
+        };
+        Self::with_monitor(jvm, &this, async {
+            let _: () = jvm
+                .invoke_virtual(&this, "java/io/PrintStream", "print", "(Ljava/lang/String;)V", (value,))
+                .await?;
+            Self::new_line(jvm, &this).await
+        })
+        .await
+    }
+
     #[method(name = "println", public)]
     async fn println_string(jvm: &Jvm, _: &mut RuntimeContext, this: ClassInstanceRef<Self>, value: ClassInstanceRef<String>) -> Result<()> {
         Self::with_monitor(jvm, &this, async {
