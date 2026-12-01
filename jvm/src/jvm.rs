@@ -606,6 +606,19 @@ impl Jvm {
         self.inner.classes.read().get(class_name).cloned()
     }
 
+    /// Names of the loaded classes, in order.
+    pub fn class_names(&self) -> Vec<String> {
+        self.inner.classes.read().keys().cloned().collect()
+    }
+
+    /// The objects on the heap, in identity order.
+    pub fn heap_objects(&self) -> Vec<Box<dyn ClassInstance>> {
+        let mut objects = self.inner.all_objects.read().iter().map(|x| clone_box(&**x)).collect::<Vec<_>>();
+        objects.sort_by_key(|x| x.identity());
+
+        objects
+    }
+
     pub async fn monitor_enter(&self, obj: &(impl AsClassInstance + ?Sized)) -> Result<()> {
         let _frame = self.push_native_frame(&[JavaValue::Object(Some(clone_box(obj.as_class_instance())))]);
         let thread_id = (self.inner.get_current_thread_id)();
