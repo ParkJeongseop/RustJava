@@ -18,6 +18,7 @@ pub fn determine_garbage(
         registry: classes,
         reachable_objects: HashSet::new(),
         classes: HashMap::new(),
+        classes_by_id: HashMap::new(),
         references: Vec::new(),
     };
 
@@ -73,12 +74,16 @@ pub fn determine_garbage(
 struct MarkedClass {
     reference_fields: Vec<Box<dyn Field>>,
     is_reference: bool,
+    // for an array class, whether its elements are references
+    array_of_references: Option<bool>,
 }
 
 struct Marker<'a> {
     registry: &'a BTreeMap<String, Class>,
     reachable_objects: HashSet<usize>,
     classes: HashMap<String, MarkedClass>,
+    // the same, for classes that have a `class_id`
+    classes_by_id: HashMap<usize, MarkedClass>,
     // reachable java.lang.ref.Reference instances
     references: Vec<Box<dyn ClassInstance>>,
 }
@@ -114,20 +119,29 @@ impl Marker<'_> {
             };
 
             let class_definition = object.class_definition();
-            let name = class_definition.name();
-            if let Some(element_type) = name.strip_prefix('[') {
-                if is_reference_type(element_type) {
+            let class_id = class_definition.class_id();
+            let class = if class_id != 0 {
+                if !self.classes_by_id.contains_key(&class_id) {
+                    let class = MarkedClass::new(&*class_definition, self.registry);
+                    self.classes_by_id.insert(class_id, class);
+                }
+                &self.classes_by_id[&class_id]
+            } else {
+                let name = class_definition.name();
+                if !self.classes.contains_key(&*name) {
+                    let class = MarkedClass::new(&*class_definition, self.registry);
+                    self.classes.insert(String::from(&*name), class);
+                }
+                &self.classes[&*name]
+            };
+            if let Some(reference_elements) = class.array_of_references {
+                if reference_elements {
                     let array = object.as_array_instance().unwrap();
                     array.load(0, array.length())?.into_iter().for_each(mark_value);
                 }
                 continue;
             }
 
-            if !self.classes.contains_key(&*name) {
-                let class = MarkedClass::new(&*class_definition, self.registry);
-                self.classes.insert(name.clone().into_owned(), class);
-            }
-            let class = &self.classes[&*name];
             if class.is_reference {
                 self.references.push(object.clone());
             }
@@ -145,6 +159,14 @@ fn is_reference_type(descriptor: &str) -> bool {
 
 impl MarkedClass {
     fn new(definition: &dyn ClassDefinition, registry: &BTreeMap<String, Class>) -> Self {
+        if let Some(element_type) = definition.name().strip_prefix('[') {
+            return Self {
+                reference_fields: Vec::new(),
+                is_reference: false,
+                array_of_references: Some(is_reference_type(element_type)),
+            };
+        }
+
         let mut reference_fields = Vec::new();
         let mut is_reference = false;
         let mut class = definition;
@@ -163,6 +185,7 @@ impl MarkedClass {
         Self {
             reference_fields,
             is_reference,
+            array_of_references: None,
         }
     }
 }

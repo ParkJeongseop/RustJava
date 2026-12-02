@@ -23,6 +23,12 @@ pub trait ClassDefinition: Sync + Send + AsAny + Debug + DynClone {
     fn as_array_class_definition(&self) -> Option<&dyn ArrayClassDefinition> {
         None
     }
+    /// A number that every handle to this class gives and no other class does, or 0 when the
+    /// implementation has none. The garbage collector looks up what it knows of an object's class
+    /// by it rather than by name, which an implementation may have to build each time.
+    fn class_id(&self) -> usize {
+        0
+    }
 }
 
 clone_trait_object!(ClassDefinition);
